@@ -1,4 +1,4 @@
-import kuromoji from "kuromoji";
+import kuromoji from "@faanau/kuromoji";
 
 // Check where we are
 let isNode = false;
@@ -20,8 +20,19 @@ class Analyzer {
         this._analyzer = null;
 
         if (!dictPath) {
-            if (isNode) this._dictPath = require.resolve("kuromoji").replace(/src(?!.*src).*/, "dict/");
-            else this._dictPath = "node_modules/kuromoji/dict/";
+            if (isNode) {
+                // Resolve the package root via its package.json rather than
+                // regex-trimming the main entry path. The old form,
+                //   require.resolve("kuromoji").replace(/src(?!.*src).*/, "dict/")
+                // silently produced a wrong path for any install layout where
+                // "src" appears earlier in the path (a checkout under ~/src, a
+                // pnpm store), and broke outright if `main` ever moved out of
+                // src/.
+                this._dictPath = `${require.resolve("@faanau/kuromoji/package.json").slice(0, -"package.json".length)}dict/`;
+            }
+            else {
+                this._dictPath = "node_modules/@faanau/kuromoji/dict/";
+            }
         }
         else {
             this._dictPath = dictPath;

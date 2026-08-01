@@ -11,7 +11,7 @@ describe("kuroshiro-analyzer-kuromoji Node Test", () => {
 
     it("Initialization", async (done) => {
         analyzer = new Analyzer({
-            dictPath: "node_modules/kuromoji/dict/"
+            dictPath: "node_modules/@faanau/kuromoji/dict/"
         });
         await analyzer.init();
         done();
@@ -19,7 +19,7 @@ describe("kuroshiro-analyzer-kuromoji Node Test", () => {
 
     it("Repeated Initialization", async (done) => {
         analyzer = new Analyzer({
-            dictPath: "node_modules/kuromoji/dict/"
+            dictPath: "node_modules/@faanau/kuromoji/dict/"
         });
         try {
             await analyzer.init();
@@ -92,5 +92,20 @@ describe("kuroshiro-analyzer-kuromoji Node Test", () => {
             .catch((err) => {
                 done(err);
             });
+    });
+});
+
+describe("Default dictionary path resolution", () => {
+    // The default path used to be derived by regex-trimming the resolved
+    // main entry:
+    //     require.resolve("kuromoji").replace(/src(?!.*src).*/, "dict/")
+    // which produced a wrong path whenever "src" appeared earlier in the
+    // install location — a checkout under ~/src, or a pnpm store. Resolving
+    // the package root through package.json has no such failure mode.
+    it("resolves without an explicit dictPath", async () => {
+        const analyzer = new Analyzer();
+        await analyzer.init();
+        const tokens = await analyzer.parse("すもももももも");
+        expect(tokens.length).toBeGreaterThan(0);
     });
 });
