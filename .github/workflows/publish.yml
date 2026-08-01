@@ -31,15 +31,28 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.14.0'
+          node-version: '22'
           registry-url: 'https://registry.npmjs.org'
           cache: npm
 
-      # Ubuntu's bundled npm trails the OIDC requirement.
+      # The runner's bundled npm predates OIDC support. Pin the major
+      # rather than chasing @latest: npm 12 requires Node >= 22.22.2, so
+      # `npm@latest` on a Node 22 runner fails with EBADENGINE the moment
+      # a new npm major lands. npm 11 supports Node >= 22.9 and is well
+      # past the 11.5.1 that trusted publishing needs.
+      # The runner's bundled npm predates OIDC support. Pin the major
+      # rather than chasing @latest: npm 12 requires Node >= 22.22.2, so
+      # `npm@latest` on a Node 22 runner dies with EBADENGINE the moment a
+      # new npm major lands — which is exactly how this workflow first
+      # failed. npm 11 supports Node >= 22.9 and is well past the 11.5.1
+      # that trusted publishing needs.
       - name: Ensure npm supports trusted publishing
         run: |
-          npm install -g npm@latest
+          npm install -g npm@11
+          node --version
           npm --version
+          node -e 'const n=process.versions.node.split(".").map(Number); if (n[0]<22 || (n[0]===22 && n[1]<14)) { console.error("Trusted publishing needs Node >= 22.14.0, got "+process.versions.node); process.exit(1); }'
+          npm -v | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=s.trim().split(".").map(Number); if (v[0]<11 || (v[0]===11 && (v[1]<5 || (v[1]===5 && v[2]<1)))) { console.error("Trusted publishing needs npm >= 11.5.1, got "+s.trim()); process.exit(1); } console.log("OIDC prerequisites ok");});'
 
       - run: npm ci
 
