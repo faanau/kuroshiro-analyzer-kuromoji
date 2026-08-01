@@ -1,0 +1,26 @@
+name: CI
+
+# Was blocked until @faanau/kuromoji reached the registry — the sole
+# dependency could not resolve in CI, only via a local npm link.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['18', '20', '22', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          # No `cache: npm` — upstream gitignores package-lock.json, so
+          # setup-node errors out looking for a lockfile.
+      - run: npm install
+      - run: npx jest

@@ -1,0 +1,56 @@
+name: Publish
+
+# Publishing runs here, not from a laptop, so no long-lived npm token
+# exists anywhere. Authentication is OIDC (npm Trusted Publishing): the
+# registry verifies this workflow's identity directly, which is why there
+# is no NODE_AUTH_TOKEN / NPM_TOKEN secret below.
+#
+# Requires, per https://docs.npmjs.com/trusted-publishers:
+#   - npm CLI >= 11.5.1 and Node >= 22.14.0
+#   - id-token: write
+#   - a trusted publisher configured on npmjs.com for this package,
+#     pointing at this repo and this filename (publish.yml)
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'Pack and verify without publishing'
+        type: boolean
+        default: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.14.0'
+          registry-url: 'https://registry.npmjs.org'
+          cache: npm
+
+      # Ubuntu's bundled npm trails the OIDC requirement.
+      - name: Ensure npm supports trusted publishing
+        run: |
+          npm install -g npm@latest
+          npm --version
+
+      - run: npm ci
+
+      # Never publish something that does not pass its own tests.
+      - run: npm test
+      - run: npm run build
+
+      - name: Publish
+        if: ${{ inputs.dry-run != true }}
+        run: npm publish --access public
+
+      - name: Dry run
+        if: ${{ inputs.dry-run == true }}
+        run: npm publish --access public --dry-run
